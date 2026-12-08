@@ -7,6 +7,14 @@ existing exported identifiers keep their signatures).
 
 ## [Unreleased]
 
+### Fixed
+
+- `RemoteLogin` returns `ErrExpiredPassword` for an admin-reset password
+  that FreeIPA's web login reports as `invalid-password` (kinit with FAST
+  armor fails on `kadmin/changepw`). When the client has a realm and a
+  krb5.conf, it asks the KDC: `KDC_ERR_KEY_EXPIRED`, then a `kadmin/changepw`
+  AS-REQ that proves the password (neverlless/mokey#100)
+
 ## [v1.2.0] - 2026-11-17
 
 ### Added

@@ -22,3 +22,7 @@ func FindTyped(ctx context.Context, c *Client, method string, args []string, o O
 func Members(ctx context.Context, c *Client, method string, args []string, lists map[string][]string) (*Entry, error) {
 	return members(ctx, c, method, args, lists, ptr)
 }
+
+func KDCPasswordExpired(c *Client, uid, passwd string) bool {
+	return c.kdcPasswordExpired(context.Background(), uid, passwd)
+}

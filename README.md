@@ -260,6 +260,11 @@ if err := client.RemoteLogin("jdoe", password); err != nil {
 `Login` is Kerberos, not the web login: it needs a KDC and a krb5.conf. To
 log in with a password over HTTPS, use `RemoteLogin`.
 
+When FreeIPA rejects a `RemoteLogin` password as invalid and the client has a
+realm and a krb5.conf, goipa asks the KDC whether the password is right but
+expired, and returns `ErrExpiredPassword` if so. FreeIPA's web login reports
+some expired passwords as invalid (FAST armor, enterprise principals).
+
 When a session expires (HTTP 401), the call is retried once:
 
 - Kerberos clients (`Login`, `LoginWithKeytab*`, `LoginFromCCache*`) clear the
