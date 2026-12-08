@@ -265,6 +265,21 @@ realm and a krb5.conf, goipa asks the KDC whether the password is right but
 expired, and returns `ErrExpiredPassword` if so. FreeIPA's web login reports
 some expired passwords as invalid (FAST armor, enterprise principals).
 
+What that check costs:
+
+- One AS-REQ without the password, over TCP, after each `invalid-password`;
+  a second AS-REQ for `kadmin/changepw` with the password only when the KDC
+  reports the key expired.
+- With a KDC that drops port 88, a wrong password can wait up to the KDC
+  timeout (5 s per KDC) unless the context passed to `RemoteLoginContext`
+  ends sooner: the first request honours it, the second doesn't.
+- For a user whose password is expired, a wrong password counts twice towards
+  the lockout (FreeIPA's kinit and the `kadmin/changepw` request). Users with
+  a valid password are unaffected.
+- The second request uses encrypted-timestamp preauth without FAST, so users
+  whose auth type requires FAST (hardened) or OTP, RADIUS, IdP or passkey
+  still get `ErrInvalidPassword`.
+
 When a session expires (HTTP 401), the call is retried once:
 
 - Kerberos clients (`Login`, `LoginWithKeytab*`, `LoginFromCCache*`) clear the
