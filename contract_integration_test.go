@@ -71,3 +71,28 @@ func connectReal() (backend, string) {
 	}
 	return b, ""
 }
+
+// TestKDCPasswordExpired pins what RemoteLogin falls back on when IPA calls an
+// expired password invalid (neverlless/mokey#100): the KDC reports
+// KDC_ERR_KEY_EXPIRED after `ipa passwd`, and only for the right password.
+func TestKDCPasswordExpired(t *testing.T) {
+	for _, b := range realBackends(t) {
+		uid := newUserWithPassword(t, b, goodPW)
+		c := b.client()
+		if ipa.KDCPasswordExpired(c, uid, goodPW) {
+			t.Fatal("fresh password reported expired")
+		}
+		const reset = "Reset-Passw0rd-7"
+		if _, err := b.admin.RPC("passwd", []string{uid, reset}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if !ipa.KDCPasswordExpired(c, uid, reset) {
+			t.Error("admin-reset password not reported expired")
+		}
+		if ipa.KDCPasswordExpired(c, uid, "wrong") {
+			t.Error("wrong password reported expired")
+		}
+		wantIs(t, c.RemoteLogin(uid, reset), ipa.ErrExpiredPassword)
+		wantIs(t, c.RemoteLogin(uid, "wrong"), ipa.ErrInvalidPassword)
+	}
+}

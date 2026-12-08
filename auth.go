@@ -7,8 +7,11 @@ package ipa
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -17,7 +20,9 @@ import (
 	"github.com/jcmturner/gokrb5/v8/client"
 	"github.com/jcmturner/gokrb5/v8/config"
 	"github.com/jcmturner/gokrb5/v8/credentials"
+	"github.com/jcmturner/gokrb5/v8/iana/errorcode"
 	"github.com/jcmturner/gokrb5/v8/keytab"
+	"github.com/jcmturner/gokrb5/v8/messages"
 )
 
 // Return current FreeIPA sessionID
@@ -138,6 +143,11 @@ func (c *Client) remoteLogin(ctx context.Context, uid, passwd string, relogin bo
 	}
 
 	if res.StatusCode == 401 && res.Header.Get("X-IPA-Rejection-Reason") == "invalid-password" {
+		// IPA reports an expired password as invalid when kinit fails on
+		// kadmin/changepw (FAST armor, enterprise principal): neverlless/mokey#100.
+		if c.kdcPasswordExpired(ctx, uid, passwd) {
+			return ErrExpiredPassword
+		}
 		return ErrInvalidPassword
 	}
 
@@ -173,6 +183,87 @@ func (c *Client) krb5Config() (*config.Config, error) {
 		return loadKrb5Config(c.krb5Path)
 	}
 	return loadKrb5Config(DefaultKerbConf)
+}
+
+// kdcExchange is a variable so tests can stub the KDC.
+var kdcExchange = (*client.Client).ASExchange
+
+// kdcPasswordExpired reports whether passwd is uid's right but expired
+// password. The KDC answers KDC_ERR_KEY_EXPIRED before it checks preauth, so
+// that answer is trusted only once an AS-REQ for kadmin/changepw, which an
+// expired key may still get, proves the password.
+// shortcut: the changepw exchange ignores ctx (gokrb5 takes none) and relies
+// on gokrb5's 5 s KDC timeouts; pass ctx if gokrb5 ever accepts one.
+func (c *Client) kdcPasswordExpired(ctx context.Context, uid, passwd string) bool {
+	if c.realm == "" {
+		return false
+	}
+	cfg, err := c.krb5Config()
+	if err != nil {
+		return false
+	}
+	cl := client.NewWithPassword(uid, c.realm, passwd, cfg)
+	defer cl.Destroy()
+	req, err := messages.NewASReqForTGT(c.realm, cfg, cl.Credentials.CName())
+	if err != nil || !kdcKeyExpired(ctx, cfg, c.realm, req) {
+		return false
+	}
+	req, err = messages.NewASReqForChgPasswd(c.realm, cfg, cl.Credentials.CName())
+	if err != nil {
+		return false
+	}
+	_, err = kdcExchange(cl, c.realm, req, 0)
+	return err == nil
+}
+
+// kdcKeyExpired sends req without preauth and reports whether the KDC answers
+// KDC_ERR_KEY_EXPIRED. Unlike a gokrb5 login it never retries with the
+// password, so a wrong password does not count again towards the lockout.
+func kdcKeyExpired(ctx context.Context, cfg *config.Config, realm string, req messages.ASReq) bool {
+	b, err := req.Marshal()
+	if err != nil {
+		return false
+	}
+	_, kdcs, err := cfg.GetKDCs(realm, true)
+	if err != nil {
+		return false
+	}
+	for _, kdc := range kdcs {
+		if rb, err := kdcTCP(ctx, kdc, b); err == nil {
+			var e messages.KRBError
+			return e.Unmarshal(rb) == nil && e.ErrorCode == errorcode.KDC_ERR_KEY_EXPIRED
+		}
+	}
+	return false
+}
+
+// kdcTCP sends one length-prefixed Kerberos message (RFC 4120 7.2.2).
+func kdcTCP(ctx context.Context, addr string, b []byte) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })
+	defer stop()
+	if _, err := conn.Write(binary.BigEndian.AppendUint32(nil, uint32(len(b)))); err != nil { // #nosec G115 -- an AS-REQ is a few hundred bytes
+		return nil, err
+	}
+	if _, err := conn.Write(b); err != nil {
+		return nil, err
+	}
+	var n uint32
+	if err := binary.Read(conn, binary.BigEndian, &n); err != nil {
+		return nil, err
+	}
+	if n > 1<<16 {
+		return nil, errors.New("ipa: KDC reply too large")
+	}
+	rb := make([]byte, n)
+	_, err = io.ReadFull(conn, rb)
+	return rb, err
 }
 
 var errNoRealm = errors.New("ipa: realm is required for Kerberos login")
