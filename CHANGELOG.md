@@ -7,6 +7,8 @@ existing exported identifiers keep their signatures).
 
 ## [Unreleased]
 
+## [v1.2.1] - 2026-12-08
+
 ### Fixed
 
 - `RemoteLogin` returns `ErrExpiredPassword` for an admin-reset password
@@ -23,6 +25,12 @@ existing exported identifiers keep their signatures).
   encrypted-timestamp preauth without FAST, so users whose auth type requires
   FAST (hardened) or OTP, RADIUS, IdP or passkey still get
   `ErrInvalidPassword`
+
+### Changed
+
+- Command catalogue regenerated: FreeIPA 4.13.6 and 4.13.7 added to the known
+  releases; 4.13.6 added `ipanttrusttlnexclusions` to the trust commands
+- gjson 1.20.6
 
 ## [v1.2.0] - 2026-11-17
 
