@@ -13,7 +13,16 @@ existing exported identifiers keep their signatures).
   that FreeIPA's web login reports as `invalid-password` (kinit with FAST
   armor fails on `kadmin/changepw`). When the client has a realm and a
   krb5.conf, it asks the KDC: `KDC_ERR_KEY_EXPIRED`, then a `kadmin/changepw`
-  AS-REQ that proves the password (neverlless/mokey#100)
+  AS-REQ that proves the password (neverlless/mokey#100). Costs: one
+  passwordless AS-REQ over TCP after each `invalid-password`, plus the
+  password AS-REQ only when the KDC reports the key expired. A KDC that
+  drops port 88 delays a wrong password by up to 5 s per KDC unless the
+  caller's ctx ends sooner (the probe honours ctx, the proof doesn't). For a
+  user whose password is expired, a wrong password counts twice towards the
+  lockout; users with a valid password are unaffected. The proof uses
+  encrypted-timestamp preauth without FAST, so users whose auth type requires
+  FAST (hardened) or OTP, RADIUS, IdP or passkey still get
+  `ErrInvalidPassword`
 
 ## [v1.2.0] - 2026-11-17
 
