@@ -7,6 +7,7 @@ package ipa_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/neverlless/goipa"
 	"github.com/tidwall/gjson"
@@ -148,7 +149,10 @@ func TestContractStageUserAddWithPassword(t *testing.T) {
 		_, err = b.admin.RPC("user_mod", []string{uid}, ipa.Options{"setattr": "krbPasswordExpiration=garbage"})
 		wantCode(t, "setattr garbage", err, ipa.CodeConversion)
 		wantIs(t, b.client().RemoteLogin(uid, pw), ipa.ErrExpiredPassword)
-		mustRPC(t, b.admin, "user_mod", []string{uid}, ipa.Options{"setattr": "krbPasswordExpiration=20371231235959Z"})
+		// FreeIPA 4.13.6+ refuses an expiry past krbLastPwdChange (set by
+		// stageuser_add above) + the policy's max life
+		lift := time.Now().UTC().Add(24 * time.Hour).Format(ipa.IpaDatetimeFormat)
+		mustRPC(t, b.admin, "user_mod", []string{uid}, ipa.Options{"setattr": "krbPasswordExpiration=" + lift})
 		if err := b.client().RemoteLogin(uid, pw); err != nil {
 			t.Errorf("login after lifting the expiry = %v", err)
 		}
