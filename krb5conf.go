@@ -55,8 +55,9 @@ func parseKrb5Config(path string, data []byte) (*config.Config, error) {
 		if found {
 			mergeKrb5Realms(cfg)
 		}
-		// MIT krb5 defaults forwardable to true, gokrb5 to false; FreeIPA's
-		// S4U2Proxy (GssapiUseS4U2Proxy) needs forwardable tickets (mokey#103).
+		// FreeIPA's S4U2Proxy (GssapiUseS4U2Proxy) needs forwardable tickets;
+		// ipa-client-install and the distro krb5.conf set forwardable = true,
+		// a hand-written one often doesn't (mokey#103).
 		if !krb5SetsForwardable(text) {
 			cfg.LibDefaults.Forwardable = true
 		}

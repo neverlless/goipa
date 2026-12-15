@@ -9,11 +9,13 @@ existing exported identifiers keep their signatures).
 
 ### Fixed
 
-- `forwardable` defaults to true when krb5.conf leaves it unset, as in MIT
-  krb5. gokrb5 defaulted it to false, and FreeIPA's S4U2Proxy needs a
-  forwardable service ticket: without it every call failed with error 2100
+- `forwardable` defaults to true when krb5.conf leaves it unset, as
+  ipa-client-install and the Fedora and RHEL krb5.conf set it. FreeIPA's
+  S4U2Proxy needs a forwardable service ticket: with a hand-written
+  krb5.conf every password or keytab login failed its calls with error 2100
   "Credential cache is empty" (neverlless/mokey#103). An explicit
-  `forwardable = false` is kept.
+  `forwardable = false` is kept. A ticket cache from `kinit` still needs
+  `kinit -f`.
 
 ## [v1.2.1] - 2026-12-08
 

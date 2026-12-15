@@ -57,7 +57,7 @@ up() {
   if [ -e /etc/krb5.conf ] && [ ! -e /etc/krb5.conf.goipa-bak ]; then
     sudo cp -p /etc/krb5.conf /etc/krb5.conf.goipa-bak
   fi
-  # no forwardable line: goipa must default it to true as MIT does (mokey#103)
+  # no forwardable line: goipa must default it to true (mokey#103)
   printf '[libdefaults]\n default_realm = %s\n[realms]\n %s = {\n  kdc = %s\n }\n' "$IPA_REALM" "$IPA_REALM" "$IPA_FQDN" | sudo tee /etc/krb5.conf >/dev/null
 
   # Dedicated user: ipa-getkeytab rotates keys, which would break admin password tests.
@@ -68,7 +68,7 @@ up() {
 
   # The ccache tests read /tmp/krb5cc_<uid>.
   if command -v kinit >/dev/null 2>&1; then
-    echo "$pw" | kinit "admin@$IPA_REALM"
+    echo "$pw" | kinit -f "admin@$IPA_REALM" # FreeIPA's S4U2Proxy needs a forwardable TGT
   fi
 
   (

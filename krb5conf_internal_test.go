@@ -136,7 +136,7 @@ func TestLoadKrb5ConfigNoIncludes(t *testing.T) {
 		t.Fatalf("err = %v, want %v", err, wantErr)
 	}
 	if want != nil {
-		want.LibDefaults.Forwardable = true // MIT's default, see parseKrb5Config
+		want.LibDefaults.Forwardable = true // goipa's default, see parseKrb5Config
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("config differs from config.Load:\n got %+v\nwant %+v", got, want)
