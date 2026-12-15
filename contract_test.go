@@ -450,10 +450,15 @@ func TestContractInvalidSession(t *testing.T) {
 		c.SetSessionID("MagBearerToken=bogus")
 		_, err := c.Ping()
 		wantIs(t, err, io.EOF)
-		// httpd dropped that connection; a pooled copy would answer EOF again
-		b.http.CloseIdleConnections()
 		c.SetSessionID("0123456789abcdef0123456789abcdef")
-		_, err = c.Ping()
+		// httpd may drop the next connections too while its worker restarts
+		for range 5 {
+			b.http.CloseIdleConnections()
+			if _, err = c.Ping(); !errors.Is(err, io.EOF) {
+				break
+			}
+			time.Sleep(time.Second)
+		}
 		wantIs(t, err, ipa.ErrUnauthorized)
 	})
 }
