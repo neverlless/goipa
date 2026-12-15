@@ -46,15 +46,39 @@ func parseKrb5Config(path string, data []byte) (*config.Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !found {
-		return config.NewFromString(string(data))
+	text := string(data)
+	if found {
+		text = strings.Join(mergeKrb5Sections(lines), "\n")
 	}
-
-	cfg, err := config.NewFromString(strings.Join(mergeKrb5Sections(lines), "\n"))
+	cfg, err := config.NewFromString(text)
 	if cfg != nil {
-		mergeKrb5Realms(cfg)
+		if found {
+			mergeKrb5Realms(cfg)
+		}
+		// MIT krb5 defaults forwardable to true, gokrb5 to false; FreeIPA's
+		// S4U2Proxy (GssapiUseS4U2Proxy) needs forwardable tickets (mokey#103).
+		if !krb5SetsForwardable(text) {
+			cfg.LibDefaults.Forwardable = true
+		}
 	}
 	return cfg, err
+}
+
+// krb5SetsForwardable reports whether [libdefaults] sets forwardable.
+func krb5SetsForwardable(text string) bool {
+	section := ""
+	for _, l := range strings.Split(text, "\n") {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "[") {
+			section = strings.ToLower(strings.Trim(t, "[] "))
+			continue
+		}
+		key, _, ok := strings.Cut(t, "=")
+		if ok && section == "libdefaults" && strings.EqualFold(strings.TrimSpace(key), "forwardable") {
+			return true
+		}
+	}
+	return false
 }
 
 // expandKrb5Conf appends the lines of path (content data) to out with include

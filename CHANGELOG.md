@@ -7,6 +7,14 @@ existing exported identifiers keep their signatures).
 
 ## [Unreleased]
 
+### Fixed
+
+- `forwardable` defaults to true when krb5.conf leaves it unset, as in MIT
+  krb5. gokrb5 defaulted it to false, and FreeIPA's S4U2Proxy needs a
+  forwardable service ticket: without it every call failed with error 2100
+  "Credential cache is empty" (neverlless/mokey#103). An explicit
+  `forwardable = false` is kept.
+
 ## [v1.2.1] - 2026-12-08
 
 ### Fixed
