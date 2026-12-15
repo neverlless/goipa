@@ -202,6 +202,7 @@ func (c *Client) kdcPasswordExpired(ctx context.Context, uid, passwd string) boo
 	if err != nil {
 		return false
 	}
+	cfg.LibDefaults.Forwardable = false // MIT never asks forwardable for a password change
 	cl := client.NewWithPassword(uid, c.realm, passwd, cfg)
 	defer cl.Destroy()
 	req, err := messages.NewASReqForTGT(c.realm, cfg, cl.Credentials.CName())

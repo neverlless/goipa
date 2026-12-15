@@ -200,7 +200,7 @@ func TestContractLockoutGroupPolicy(t *testing.T) {
 func TestContractLockoutInterval(t *testing.T) {
 	forEachBackend(t, func(t *testing.T, b backend) {
 		uid := newUserWithPassword(t, b, goodPW)
-		newPolicyGroup(t, b, uid, ipa.Options{"krbpwdmaxfailure": 3, "krbpwdlockoutduration": 60, "krbpwdfailurecountinterval": 2})
+		newPolicyGroup(t, b, uid, ipa.Options{"krbpwdmaxfailure": 3, "krbpwdlockoutduration": 60, "krbpwdfailurecountinterval": 5})
 		count := func() string {
 			u, err := b.admin.UserShow(uid)
 			if err != nil {
@@ -210,7 +210,7 @@ func TestContractLockoutInterval(t *testing.T) {
 		}
 		for i, want := range []string{"1", "1", "2"} { // the second failure comes after the interval
 			if i == 1 {
-				time.Sleep(4 * time.Second)
+				time.Sleep(7 * time.Second) // RemoteLogin's expiry probe adds a KDC round trip per failure
 			}
 			wantIs(t, b.client().RemoteLogin(uid, "wrong"), ipa.ErrInvalidPassword)
 			if n := count(); n != want {

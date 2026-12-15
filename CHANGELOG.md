@@ -7,6 +7,18 @@ existing exported identifiers keep their signatures).
 
 ## [Unreleased]
 
+## [v1.2.2] - 2026-12-15
+
+### Fixed
+
+- `forwardable` defaults to true when krb5.conf leaves it unset, as
+  ipa-client-install and the Fedora and RHEL krb5.conf set it. FreeIPA's
+  S4U2Proxy needs a forwardable service ticket: with a hand-written
+  krb5.conf every password or keytab login failed its calls with error 2100
+  "Credential cache is empty" (neverlless/mokey#103). An explicit
+  `forwardable = false` is kept. A ticket cache from `kinit` still needs
+  `kinit -f`.
+
 ## [v1.2.1] - 2026-12-08
 
 ### Fixed
@@ -569,7 +581,9 @@ v0.0.1 – v0.0.7 were released by Andrew E. Bruno as
 [ubccr/goipa](https://github.com/ubccr/goipa/tags). This repository keeps
 that history.
 
-[Unreleased]: https://github.com/neverlless/goipa/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/neverlless/goipa/compare/v1.2.2...HEAD
+[v1.2.2]: https://github.com/neverlless/goipa/compare/v1.2.1...v1.2.2
+[v1.2.1]: https://github.com/neverlless/goipa/compare/v1.2.0...v1.2.1
 [v1.2.0]: https://github.com/neverlless/goipa/compare/v1.1.0...v1.2.0
 [v1.1.0]: https://github.com/neverlless/goipa/compare/v1.0.0...v1.1.0
 [v1.0.0]: https://github.com/neverlless/goipa/compare/v0.9.1...v1.0.0

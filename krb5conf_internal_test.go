@@ -135,6 +135,9 @@ func TestLoadKrb5ConfigNoIncludes(t *testing.T) {
 	if (err == nil) != (wantErr == nil) || (err != nil && err.Error() != wantErr.Error()) {
 		t.Fatalf("err = %v, want %v", err, wantErr)
 	}
+	if want != nil {
+		want.LibDefaults.Forwardable = true // goipa's default, see parseKrb5Config
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("config differs from config.Load:\n got %+v\nwant %+v", got, want)
 	}
@@ -344,5 +347,31 @@ func TestLoadKrb5ConfigIncludeLoop(t *testing.T) {
 
 	if _, err := loadKrb5Config(a); err == nil {
 		t.Error("include loop: no error")
+	}
+}
+
+func TestKrb5ForwardableDefaultsToTrue(t *testing.T) {
+	dir := t.TempDir()
+	writeKrb5File(t, filepath.Join(dir, "off.conf"), "[libdefaults]\n  forwardable = false\n")
+	cases := map[string]struct {
+		conf string
+		want bool
+	}{
+		"unset":            {"[libdefaults]\n  default_realm = EXAMPLE.ORG\n", true},
+		"set false":        {"[libdefaults]\n  forwardable = false\n", false},
+		"set true":         {"[libdefaults]\n  forwardable = true\n", true},
+		"other section":    {"[appdefaults]\n  forwardable = false\n", true},
+		"false in include": {"include " + filepath.Join(dir, "off.conf") + "\n[libdefaults]\n  default_realm = EXAMPLE.ORG\n", false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := loadKrb5ConfigData([]byte(tc.conf))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.LibDefaults.Forwardable != tc.want {
+				t.Fatalf("Forwardable = %v, want %v", cfg.LibDefaults.Forwardable, tc.want)
+			}
+		})
 	}
 }
